@@ -177,7 +177,7 @@ add_bg_image(p_bg2, "back_bg.png")
 # Top fields
 details_back = [
     ("જન્મ તા.", ":  00-00-1976"),
-    ("મો. નં.", ":  8200397306")
+    ("મો. નં.", ":  9999999999")
 ]
 tbl_b = doc.add_table(rows=2, cols=2)
 tbl_b.alignment = WD_TABLE_ALIGNMENT.CENTER
