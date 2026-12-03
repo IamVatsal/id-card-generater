@@ -98,34 +98,38 @@
     </head>
     <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
         <!-- Top Navigation / Header -->
-        <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <header
+            class="w-full border-b border-slate-200 mt-2 z-30 max-w-6xl mx-auto rounded-2xl shadow-sm mb-4 bg-white sm:max-w-xl md:max-w-3xl lg:max-w-6xl"
+        >
             <div
-                class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3"
+                class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-4"
             >
+                <!-- Left Group (2 items: Logo + Title) -->
                 <div class="flex items-center gap-3">
                     <div
-                        class="w-9 h-9 rounded-lg bg-[#054B91] text-white flex items-center justify-center font-bold text-lg shadow-sm"
+                        class="w-9 h-9 rounded-lg bg-[#054B91] text-white flex items-center justify-center font-bold text-lg shadow-sm shrink-0"
                     >
                         ID
                     </div>
                     <div>
                         <h1
-                            class="text-lg sm:text-xl font-bold text-slate-900 leading-tight"
+                            class="hidden text-lg sm:text-xl font-bold text-slate-900 leading-tight md:inline-block"
                         >
                             ID Card Generator
                         </h1>
-                        <p class="text-xs text-slate-500">
+                        <p class="hidden md:block text-xs text-slate-500">
                             1:1.59 Vertical Ratio (2.125" × 3.379") • 2-Page PDF
                             Export
                         </p>
                     </div>
                 </div>
 
+                <!-- Right Group (Download Button) -->
                 <button
                     id="downloadBtn"
                     type="button"
                     onclick="generatePDF()"
-                    class="inline-flex items-center gap-2 bg-[#054B91] hover:bg-[#043b73] active:scale-[0.99] text-white font-semibold text-sm px-5 py-2.5 rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                    class="inline-flex items-center gap-2 bg-[#054B91] hover:bg-[#043b73] active:scale-[0.99] text-white font-semibold text-sm px-5 py-2.5 rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shrink-0"
                 >
                     <svg
                         xmlns="http://www.w3.org/2000/svg"
@@ -181,6 +185,7 @@
                     <div>
                         <label
                             class="block text-xs font-semibold text-slate-700 mb-1.5"
+                            for="photoInput"
                             >Member Photo (ફોટો)</label
                         >
                         <div class="flex items-center gap-4">
@@ -400,7 +405,7 @@
                                     id="previewNameTop"
                                     class="text-[#D83B01] font-extrabold text-[24px] leading-tight tracking-tight"
                                 >
-                                    પટેલ હિતેષભાઈ મનુભાઈ
+                                    હરિસિંહ બાલુસિંહ મકવાણા
                                 </h3>
                                 <div
                                     class="text-[#1B1464] font-bold text-[12px] mt-0.5 pb-1.5 mx-2"
@@ -1040,6 +1045,7 @@
                 inputMobile.value = '9999999999';
 
                 previewName.textContent = inputName.value;
+                previewNameTop.textContent = inputName.value;
                 previewOccupation.textContent = inputOccupation.value;
                 previewSection.textContent = inputSection.value;
                 previewAddress.textContent = inputAddress.value;
@@ -1322,7 +1328,8 @@
                             hour: '2-digit',
                             minute: '2-digit',
                             second: '2-digit',
-                        }).replace(/[\/, ]/g, '_');
+                        })
+                        .replace(/[\/, ]/g, '_');
 
                     pdf.save(`ID_Card_${formattedDate}.pdf`);
 
