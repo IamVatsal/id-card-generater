@@ -1,0 +1,960 @@
+<!doctype html>
+<html lang="gu">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Gujarati ID Card Generator</title>
+
+        <!-- Tailwind CSS -->
+        <script src="https://cdn.tailwindcss.com"></script>
+
+        <!-- Google Fonts: Inter & Noto Sans Gujarati -->
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Gujarati:wght@400;500;600;700;800&display=swap"
+            rel="stylesheet"
+        />
+
+        <!-- html2canvas & jsPDF for high-res PDF generation -->
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+        <style>
+            body {
+                font-family: 'Inter', 'Noto Sans Gujarati', sans-serif;
+            }
+
+            .gujarati-font {
+                font-family: 'Noto Sans Gujarati', sans-serif;
+            }
+
+            /* Exact 1:1.59 vertical ID card ratio (2.125in x 3.379in) scaled cleanly for screen preview */
+            /* Base preview size: 300px x 477px (300 * 1.59 = 477) */
+            .id-card {
+                width: 300px;
+                height: 477px;
+                position: relative;
+                overflow: hidden;
+                background-color: #ffffff;
+                /* Subtle diagonal light grey striped white background */
+                background-image: repeating-linear-gradient(
+                    -55deg,
+                    #ffffff 0px,
+                    #ffffff 18px,
+                    #f5f7fa 18px,
+                    #f5f7fa 36px
+                );
+                box-shadow:
+                    0 12px 30px -8px rgba(15, 23, 42, 0.18),
+                    0 4px 10px -2px rgba(15, 23, 42, 0.08);
+                border: 1px solid #cbd5e1;
+                flex-shrink: 0;
+                user-select: none;
+            }
+
+            /* Responsive scaling on very small mobile screens */
+            @media (max-width: 360px) {
+                .id-card {
+                    transform: scale(0.88);
+                    transform-origin: top center;
+                    margin-bottom: -55px;
+                }
+            }
+        </style>
+    </head>
+    <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+        <!-- Top Navigation / Header -->
+        <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+            <div
+                class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3"
+            >
+                <div class="flex items-center gap-3">
+                    <div
+                        class="w-9 h-9 rounded-lg bg-[#054B91] text-white flex items-center justify-center font-bold text-lg shadow-sm"
+                    >
+                        ID
+                    </div>
+                    <div>
+                        <h1
+                            class="text-lg sm:text-xl font-bold text-slate-900 leading-tight"
+                        >
+                            ID Card Generator
+                        </h1>
+                        <p class="text-xs text-slate-500">
+                            1:1.59 Vertical Ratio (2.125" × 3.379") • 2-Page PDF
+                            Export
+                        </p>
+                    </div>
+                </div>
+
+                <button
+                    id="downloadBtn"
+                    type="button"
+                    onclick="generatePDF()"
+                    class="inline-flex items-center gap-2 bg-[#054B91] hover:bg-[#043b73] active:scale-[0.99] text-white font-semibold text-sm px-5 py-2.5 rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                    <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        class="w-4 h-4"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        stroke-width="2.2"
+                    >
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3"
+                        />
+                    </svg>
+                    <span id="downloadBtnText">Download ID Card PDF</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Status / Toast Banner -->
+        <div
+            id="statusToast"
+            class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 transition-all"
+        >
+            <span id="statusIcon">⏳</span>
+            <span id="statusMessage">Generating PDF...</span>
+        </div>
+
+        <!-- Main Content -->
+        <main
+            class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+        >
+            <!-- Left Column: Input Form -->
+            <section
+                class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6"
+            >
+                <div class="flex items-center justify-between mb-5">
+                    <h2 class="text-base font-bold text-slate-900">
+                        Member Details (સભ્યની વિગતો)
+                    </h2>
+                    <button
+                        type="button"
+                        onclick="resetDefaults()"
+                        class="text-xs font-medium text-[#054B91] hover:underline cursor-pointer"
+                    >
+                        Reset Defaults
+                    </button>
+                </div>
+
+                <form id="idForm" class="space-y-4" onsubmit="return false;">
+                    <!-- Photo Upload -->
+                    <div>
+                        <label
+                            class="block text-xs font-semibold text-slate-700 mb-1.5"
+                            >Member Photo (ફોટો)</label
+                        >
+                        <div class="flex items-center gap-4">
+                            <div
+                                class="w-16 h-16 rounded-xl border-2 border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center shrink-0"
+                            >
+                                <img
+                                    id="formPhotoThumb"
+                                    src=""
+                                    alt="Preview"
+                                    class="w-full h-full object-cover hidden"
+                                />
+                                <svg
+                                    id="formPhotoPlaceholder"
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    class="w-8 h-8 text-slate-400"
+                                    viewBox="0 0 24 24"
+                                    fill="currentColor"
+                                >
+                                    <path
+                                        d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"
+                                    />
+                                </svg>
+                            </div>
+                            <div class="flex-1">
+                                <input
+                                    type="file"
+                                    id="photoInput"
+                                    accept="image/*"
+                                    class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-[#054B91] hover:file:bg-blue-100 cursor-pointer"
+                                />
+                                <div
+                                    class="flex items-center justify-between mt-1.5"
+                                >
+                                    <span class="text-[11px] text-slate-400"
+                                        >Optional • Portrait photo works
+                                        best</span
+                                    >
+                                    <button
+                                        type="button"
+                                        id="clearPhotoBtn"
+                                        onclick="clearPhoto()"
+                                        class="hidden text-[11px] text-red-600 hover:underline cursor-pointer"
+                                    >
+                                        Remove
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Name -->
+                    <div>
+                        <label
+                            for="inputName"
+                            class="block text-xs font-semibold text-slate-700 mb-1"
+                            >Name (નામ)</label
+                        >
+                        <input
+                            type="text"
+                            id="inputName"
+                            value="હરિસિંહ બાલુસિંહ મકવાણા"
+                            class="gujarati-font w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#054B91]/30 focus:border-[#054B91]"
+                        />
+                    </div>
+
+                    <!-- Occupation & Section -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                            <label
+                                for="inputOccupation"
+                                class="block text-xs font-semibold text-slate-700 mb-1"
+                                >Occupation (હોદ્દો)</label
+                            >
+                            <input
+                                type="text"
+                                id="inputOccupation"
+                                value="કામદાર"
+                                class="gujarati-font w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#054B91]/30 focus:border-[#054B91]"
+                            />
+                        </div>
+                        <div>
+                            <label
+                                for="inputSection"
+                                class="block text-xs font-semibold text-slate-700 mb-1"
+                                >Section (વિભાગ)</label
+                            >
+                            <input
+                                type="text"
+                                id="inputSection"
+                                value="પનીર વિભાગ"
+                                class="gujarati-font w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#054B91]/30 focus:border-[#054B91]"
+                            />
+                        </div>
+                    </div>
+
+                    <!-- Address -->
+                    <div>
+                        <label
+                            for="inputAddress"
+                            class="block text-xs font-semibold text-slate-700 mb-1"
+                            >Address (સરનામું)</label
+                        >
+                        <textarea
+                            id="inputAddress"
+                            rows="2"
+                            class="gujarati-font w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#054B91]/30 focus:border-[#054B91] resize-none"
+                        >
+બોરીયા, સાબરડેરી પાસે, તા. હિંમતનગર, સા.કાં.</textarea
+                        >
+                    </div>
+
+                    <!-- DOB & Mobile -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                            <label
+                                for="inputDob"
+                                class="block text-xs font-semibold text-slate-700 mb-1"
+                                >Date of Birth (જન્મ તા.)</label
+                            >
+                            <input
+                                type="text"
+                                id="inputDob"
+                                value="00-00-1976"
+                                placeholder="DD-MM-YYYY"
+                                class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#054B91]/30 focus:border-[#054B91]"
+                            />
+                        </div>
+                        <div>
+                            <label
+                                for="inputMobile"
+                                class="block text-xs font-semibold text-slate-700 mb-1"
+                                >Mobile Number (મો. નં.)</label
+                            >
+                            <input
+                                type="text"
+                                id="inputMobile"
+                                value="8200397306"
+                                placeholder="10-digit mobile"
+                                class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#054B91]/30 focus:border-[#054B91]"
+                            />
+                        </div>
+                    </div>
+
+                    <!-- Prominent Download Button inside Form as well for mobile convenience -->
+                    <div class="pt-2">
+                        <button
+                            type="button"
+                            onclick="generatePDF()"
+                            class="w-full inline-flex items-center justify-center gap-2 bg-[#054B91] hover:bg-[#043b73] active:scale-[0.99] text-white font-semibold text-sm px-5 py-3 rounded-xl shadow-md transition-all cursor-pointer"
+                        >
+                            <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                class="w-4 h-4"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                                stroke-width="2.2"
+                            >
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3"
+                                />
+                            </svg>
+                            <span>Download ID Card PDF (2 Pages)</span>
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Right Column: Live Preview -->
+            <section
+                class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6"
+            >
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-base font-bold text-slate-900">
+                        Live Preview (1:1.59 Ratio)
+                    </h2>
+                    <span
+                        class="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full"
+                        >Front &amp; Back</span
+                    >
+                </div>
+
+                <div
+                    class="flex flex-wrap items-start justify-center gap-6 py-2"
+                >
+                    <!-- ==================== FRONT SIDE CARD ==================== -->
+                    <div class="flex flex-col items-center gap-2">
+                        <span
+                            class="text-xs font-semibold uppercase tracking-wider text-slate-400"
+                            >Page 1 • Front Side</span
+                        >
+
+                        <div
+                            id="cardFront"
+                            class="id-card gujarati-font flex flex-col justify-between"
+                        >
+                            <!-- Top Thin Dark Blue Bar -->
+                            <div
+                                class="w-full h-[8px] bg-[#054B91] relative z-10"
+                            ></div>
+
+                            <!-- Top-Right Geometric Blue Angled Shapes -->
+                            <svg
+                                class="absolute top-0 right-0 w-[160px] h-[55px] z-10 pointer-events-none"
+                                viewBox="0 0 160 55"
+                                fill="none"
+                            >
+                                <polygon
+                                    points="35,0 160,0 160,26 55,26"
+                                    fill="#3B82C4"
+                                />
+                                <polygon
+                                    points="88,0 160,0 160,36 108,36"
+                                    fill="#054B91"
+                                />
+                                <polygon
+                                    points="122,26 160,26 160,52 135,38"
+                                    fill="#1D63A8"
+                                />
+                                <polygon
+                                    points="75,0 92,0 84,14"
+                                    fill="#0A2E5C"
+                                />
+                            </svg>
+
+                            <!-- Header Section -->
+                            <div class="relative z-10 px-4 pt-3 text-center">
+                                <h3
+                                    id="previewNameTop"
+                                    class="text-[#D83B01] font-extrabold text-[19px] leading-tight tracking-tight"
+                                >
+                                    પટેલ હિતેષભાઈ મનુભાઈ
+                                </h3>
+                                <div
+                                    class="text-[#1B1464] font-bold text-[12px] mt-0.5 pb-1.5 border-b border-[#8FB8E3] mx-2"
+                                >
+                                    (લેબર કોન્ટ્રાક્ટર)
+                                </div>
+                                <div
+                                    class="text-[#1B1464] font-extrabold text-[16px] mt-1.5 tracking-wide"
+                                >
+                                    ઓળખ કાર્ડ
+                                </div>
+                            </div>
+
+                            <!-- Middle Horizontal Dark Blue Band + Centered Photo Frame -->
+                            <div
+                                class="relative w-full flex items-center justify-center my-2"
+                            >
+                                <!-- Horizontal Dark Blue Band -->
+                                <div
+                                    class="absolute inset-x-0 h-[76px] bg-[#054B91]"
+                                ></div>
+
+                                <!-- Photo Frame -->
+                                <div
+                                    class="relative z-10 w-[124px] h-[142px] bg-white p-[4px] rounded-md border-[2.5px] border-[#054B91] shadow-sm flex items-center justify-center overflow-hidden"
+                                >
+                                    <img
+                                        id="previewPhoto"
+                                        src=""
+                                        alt="Member Photo"
+                                        class="w-full h-full object-cover rounded-[2px] hidden"
+                                    />
+                                    <!-- Clean Silhouette Placeholder -->
+                                    <div
+                                        id="previewPhotoPlaceholder"
+                                        class="w-full h-full bg-[#008CBA] rounded-[2px] flex items-end justify-center overflow-hidden"
+                                    >
+                                        <svg
+                                            viewBox="0 0 100 110"
+                                            class="w-24 h-24 text-[#DCEEF6]"
+                                            fill="currentColor"
+                                        >
+                                            <circle cx="50" cy="36" r="20" />
+                                            <path
+                                                d="M15,105 C15,74 30,62 50,62 C70,62 85,74 85,105 Z"
+                                            />
+                                        </svg>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Member Details -->
+                            <div
+                                class="relative z-10 px-5 pb-7 pt-1 text-[12px] text-slate-900 font-semibold leading-[1.45]"
+                            >
+                                <table class="w-full border-collapse">
+                                    <tbody>
+                                        <tr>
+                                            <td
+                                                class="w-[56px] align-top py-[2px] font-bold text-slate-900"
+                                            >
+                                                નામ
+                                            </td>
+                                            <td
+                                                class="w-[10px] align-top py-[2px] font-bold"
+                                            >
+                                                :
+                                            </td>
+                                            <td
+                                                id="previewName"
+                                                class="align-top py-[2px] font-bold text-slate-900 break-words"
+                                            >
+                                                હરિસિંહ બાલુસિંહ મકવાણા
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td
+                                                class="align-top py-[2px] font-bold text-slate-900"
+                                            >
+                                                હોદ્દો
+                                            </td>
+                                            <td
+                                                class="align-top py-[2px] font-bold"
+                                            >
+                                                :
+                                            </td>
+                                            <td
+                                                id="previewOccupation"
+                                                class="align-top py-[2px] font-semibold text-slate-900 break-words"
+                                            >
+                                                કામદાર
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td
+                                                class="align-top py-[2px] font-bold text-slate-900"
+                                            >
+                                                વિભાગ
+                                            </td>
+                                            <td
+                                                class="align-top py-[2px] font-bold"
+                                            >
+                                                :
+                                            </td>
+                                            <td
+                                                id="previewSection"
+                                                class="align-top py-[2px] font-semibold text-slate-900 break-words"
+                                            >
+                                                પનીર વિભાગ
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td
+                                                class="align-top py-[2px] font-bold text-slate-900"
+                                            >
+                                                સરનામું
+                                            </td>
+                                            <td
+                                                class="align-top py-[2px] font-bold"
+                                            >
+                                                :
+                                            </td>
+                                            <td
+                                                id="previewAddress"
+                                                class="align-top py-[2px] font-semibold text-slate-900 break-words"
+                                            >
+                                                બોરીયા, સાબરડેરી પાસે, તા.
+                                                હિંમતનગર, સા.કાં.
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Bottom-Left Geometric Corner Triangles -->
+                            <svg
+                                class="absolute bottom-0 left-0 w-[85px] h-[55px] pointer-events-none"
+                                viewBox="0 0 85 55"
+                                fill="none"
+                            >
+                                <polygon
+                                    points="0,0 85,55 0,55"
+                                    fill="#CFE2F3"
+                                />
+                                <polygon
+                                    points="0,14 64,55 0,55"
+                                    fill="#2F75B5"
+                                />
+                                <polygon
+                                    points="0,28 42,55 0,55"
+                                    fill="#054B91"
+                                />
+                            </svg>
+
+                            <!-- Bottom-Right Geometric Corner Triangles -->
+                            <svg
+                                class="absolute bottom-0 right-0 w-[85px] h-[55px] pointer-events-none"
+                                viewBox="0 0 85 55"
+                                fill="none"
+                            >
+                                <polygon
+                                    points="85,0 0,55 85,55"
+                                    fill="#CFE2F3"
+                                />
+                                <polygon
+                                    points="85,14 21,55 85,55"
+                                    fill="#2F75B5"
+                                />
+                                <polygon
+                                    points="85,28 43,55 85,55"
+                                    fill="#054B91"
+                                />
+                            </svg>
+                        </div>
+                    </div>
+
+                    <!-- ==================== BACK SIDE CARD ==================== -->
+                    <div class="flex flex-col items-center gap-2">
+                        <span
+                            class="text-xs font-semibold uppercase tracking-wider text-slate-400"
+                            >Page 2 • Back Side</span
+                        >
+
+                        <div
+                            id="cardBack"
+                            class="id-card gujarati-font flex flex-col justify-between"
+                        >
+                            <!-- Top Thin Dark Blue Bar -->
+                            <div
+                                class="w-full h-[8px] bg-[#054B91] relative z-10"
+                            ></div>
+
+                            <!-- Top-Right Geometric Blue Angled Shapes -->
+                            <svg
+                                class="absolute top-0 right-0 w-[160px] h-[55px] z-10 pointer-events-none"
+                                viewBox="0 0 160 55"
+                                fill="none"
+                            >
+                                <polygon
+                                    points="35,0 160,0 160,26 55,26"
+                                    fill="#3B82C4"
+                                />
+                                <polygon
+                                    points="88,0 160,0 160,36 108,36"
+                                    fill="#054B91"
+                                />
+                                <polygon
+                                    points="122,26 160,26 160,52 135,38"
+                                    fill="#1D63A8"
+                                />
+                                <polygon
+                                    points="75,0 92,0 84,14"
+                                    fill="#0A2E5C"
+                                />
+                            </svg>
+
+                            <!-- Back Content -->
+                            <div
+                                class="relative z-10 px-5 pt-6 pb-8 flex-1 flex flex-col"
+                            >
+                                <!-- DOB & Mobile -->
+                                <table
+                                    class="w-full border-collapse text-[13px] font-bold text-slate-900"
+                                >
+                                    <tbody>
+                                        <tr>
+                                            <td class="w-[68px] py-1">
+                                                જન્મ તા.
+                                            </td>
+                                            <td class="w-[12px] py-1">:</td>
+                                            <td
+                                                id="previewDob"
+                                                class="py-1 font-bold tracking-wide"
+                                            >
+                                                00-00-1976
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="py-1">મો. નં.</td>
+                                            <td class="py-1">:</td>
+                                            <td
+                                                id="previewMobile"
+                                                class="py-1 font-bold tracking-wide"
+                                            >
+                                                8200397306
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+
+                                <!-- Signature Line -->
+                                <div
+                                    class="mt-4 text-[11.5px] font-semibold text-slate-800 whitespace-nowrap overflow-hidden"
+                                >
+                                    કોન્ટ્રાક્ટરની સહી
+                                    ....................................................
+                                </div>
+
+                                <!-- Rules Pill Header -->
+                                <div class="mt-3.5 mb-4 flex justify-center">
+                                    <div
+                                        class="bg-[#2E3192] text-white font-extrabold text-[14px] px-7 py-1 rounded-full shadow-sm tracking-wide"
+                                    >
+                                        :: નિયમો ::
+                                    </div>
+                                </div>
+
+                                <!-- 6 Numbered Gujarati Rules -->
+                                <ol
+                                    class="text-[12px] leading-[1.42] text-slate-900 font-semibold space-y-1.5 list-none pl-0"
+                                >
+                                    <li class="flex gap-1.5">
+                                        <span class="shrink-0 font-bold"
+                                            >૧.</span
+                                        >
+                                        <span
+                                            >કામ ઉપર દાખલ થતાં દરેક કામદારભાઈએ
+                                            ઓળખકાર્ડ અવશ્ય સાથે રાખવું.</span
+                                        >
+                                    </li>
+                                    <li class="flex gap-1.5">
+                                        <span class="shrink-0 font-bold"
+                                            >૨.</span
+                                        >
+                                        <span
+                                            >કોન્ટ્રાક્ટનો અંત આવેથી ઓળખકાર્ડ રદ
+                                            બાતલ ગણાશે.</span
+                                        >
+                                    </li>
+                                    <li class="flex gap-1.5">
+                                        <span class="shrink-0 font-bold"
+                                            >૩.</span
+                                        >
+                                        <span
+                                            >આ ઓળખકાર્ડનો ઉપયોગ માત્ર ને માત્ર
+                                            કામદાર ના ઓળખ પુરતો જ છે. તેનો બીજો
+                                            ઉપયોગ કે તબદીલ ટ્રાન્સફર થઈ શકશે
+                                            નહીં.</span
+                                        >
+                                    </li>
+                                    <li class="flex gap-1.5">
+                                        <span class="shrink-0 font-bold"
+                                            >૪.</span
+                                        >
+                                        <span
+                                            >મસાલા, ગુટખા તથા મોબાઈલ લઈને કામ પર
+                                            આવવું નહીં.</span
+                                        >
+                                    </li>
+                                    <li class="flex gap-1.5">
+                                        <span class="shrink-0 font-bold"
+                                            >૫.</span
+                                        >
+                                        <span
+                                            >ઉપરોક્ત ગુન્હામાં પકડાશો તો સંઘ જે
+                                            શિક્ષાત્મક પગલાં લેશે તે મંજુર
+                                            રાખવાના રહેશે.</span
+                                        >
+                                    </li>
+                                    <li class="flex gap-1.5">
+                                        <span class="shrink-0 font-bold"
+                                            >૬.</span
+                                        >
+                                        <span
+                                            >કામ ઉપર આવનાર કામદારે બાલ,દાઢી, નખ
+                                            કાપીને આવવાનું રહેશે.</span
+                                        >
+                                    </li>
+                                </ol>
+                            </div>
+
+                            <!-- Bottom-Left Geometric Corner Triangles -->
+                            <svg
+                                class="absolute bottom-0 left-0 w-[85px] h-[55px] pointer-events-none"
+                                viewBox="0 0 85 55"
+                                fill="none"
+                            >
+                                <polygon
+                                    points="0,0 85,55 0,55"
+                                    fill="#CFE2F3"
+                                />
+                                <polygon
+                                    points="0,14 64,55 0,55"
+                                    fill="#2F75B5"
+                                />
+                                <polygon
+                                    points="0,28 42,55 0,55"
+                                    fill="#054B91"
+                                />
+                            </svg>
+
+                            <!-- Bottom-Right Geometric Corner Triangles -->
+                            <svg
+                                class="absolute bottom-0 right-0 w-[85px] h-[55px] pointer-events-none"
+                                viewBox="0 0 85 55"
+                                fill="none"
+                            >
+                                <polygon
+                                    points="85,0 0,55 85,55"
+                                    fill="#CFE2F3"
+                                />
+                                <polygon
+                                    points="85,14 21,55 85,55"
+                                    fill="#2F75B5"
+                                />
+                                <polygon
+                                    points="85,28 43,55 85,55"
+                                    fill="#054B91"
+                                />
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <script>
+            // DOM Elements
+            const inputName = document.getElementById('inputName');
+            const inputOccupation = document.getElementById('inputOccupation');
+            const inputSection = document.getElementById('inputSection');
+            const inputAddress = document.getElementById('inputAddress');
+            const inputDob = document.getElementById('inputDob');
+            const inputMobile = document.getElementById('inputMobile');
+            const photoInput = document.getElementById('photoInput');
+
+            const previewName = document.getElementById('previewName');
+            const previewNameTop = document.getElementById('previewNameTop');
+            const previewOccupation =
+                document.getElementById('previewOccupation');
+            const previewSection = document.getElementById('previewSection');
+            const previewAddress = document.getElementById('previewAddress');
+            const previewDob = document.getElementById('previewDob');
+            const previewMobile = document.getElementById('previewMobile');
+
+            const previewPhoto = document.getElementById('previewPhoto');
+            const previewPhotoPlaceholder = document.getElementById(
+                'previewPhotoPlaceholder',
+            );
+            const formPhotoThumb = document.getElementById('formPhotoThumb');
+            const formPhotoPlaceholder = document.getElementById(
+                'formPhotoPlaceholder',
+            );
+            const clearPhotoBtn = document.getElementById('clearPhotoBtn');
+
+            // Live text binding
+            function bindInput(inputEl, previewEl) {
+                inputEl.addEventListener('input', () => {
+                    previewEl.textContent = inputEl.value;
+                });
+            }
+
+            bindInput(inputName, previewName);
+            bindInput(inputName, previewNameTop);
+            bindInput(inputOccupation, previewOccupation);
+            bindInput(inputSection, previewSection);
+            bindInput(inputAddress, previewAddress);
+            bindInput(inputDob, previewDob);
+            bindInput(inputMobile, previewMobile);
+
+            // Photo upload handler
+            photoInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const dataUrl = event.target.result;
+                    previewPhoto.src = dataUrl;
+                    previewPhoto.classList.remove('hidden');
+                    previewPhotoPlaceholder.classList.add('hidden');
+
+                    formPhotoThumb.src = dataUrl;
+                    formPhotoThumb.classList.remove('hidden');
+                    formPhotoPlaceholder.classList.add('hidden');
+                    clearPhotoBtn.classList.remove('hidden');
+                };
+                reader.readAsDataURL(file);
+            });
+
+            // Clear uploaded photo
+            function clearPhoto() {
+                photoInput.value = '';
+                previewPhoto.src = '';
+                previewPhoto.classList.add('hidden');
+                previewPhotoPlaceholder.classList.remove('hidden');
+
+                formPhotoThumb.src = '';
+                formPhotoThumb.classList.add('hidden');
+                formPhotoPlaceholder.classList.remove('hidden');
+                clearPhotoBtn.classList.add('hidden');
+            }
+
+            // Reset form to default values
+            function resetDefaults() {
+                inputName.value = 'હરિસિંહ બાલુસિંહ મકવાણા';
+                inputOccupation.value = 'કામદાર';
+                inputSection.value = 'પનીર વિભાગ';
+                inputAddress.value =
+                    'બોરીયા, સાબરડેરી પાસે, તા. હિંમતનગર, સા.કાં.';
+                inputDob.value = '00-00-1976';
+                inputMobile.value = '8200397306';
+
+                previewName.textContent = inputName.value;
+                previewOccupation.textContent = inputOccupation.value;
+                previewSection.textContent = inputSection.value;
+                previewAddress.textContent = inputAddress.value;
+                previewDob.textContent = inputDob.value;
+                previewMobile.textContent = inputMobile.value;
+                clearPhoto();
+            }
+
+            // Toast helper
+            function showToast(icon, message, autoHideMs = 0) {
+                const toast = document.getElementById('statusToast');
+                document.getElementById('statusIcon').textContent = icon;
+                document.getElementById('statusMessage').textContent = message;
+                toast.classList.remove('hidden');
+
+                if (autoHideMs > 0) {
+                    setTimeout(() => {
+                        toast.classList.add('hidden');
+                    }, autoHideMs);
+                }
+            }
+
+            // Generate 2-Page PDF (Exact 1:1.59 ratio -> 2.125in x 3.379in)
+            async function generatePDF() {
+                const btn = document.getElementById('downloadBtn');
+                const btnText = document.getElementById('downloadBtnText');
+                const cardFront = document.getElementById('cardFront');
+                const cardBack = document.getElementById('cardBack');
+
+                try {
+                    btn.disabled = true;
+                    btnText.textContent = 'Generating PDF...';
+                    showToast('⏳', 'Rendering high-resolution ID Card PDF...');
+
+                    // Ensure fonts are loaded before capturing
+                    await document.fonts.ready;
+
+                    // Capture Front & Back at high resolution (scale: 4)
+                    const captureOptions = {
+                        scale: 4,
+                        useCORS: true,
+                        backgroundColor: '#ffffff',
+                        logging: false,
+                    };
+
+                    const frontCanvas = await html2canvas(
+                        cardFront,
+                        captureOptions,
+                    );
+                    const backCanvas = await html2canvas(
+                        cardBack,
+                        captureOptions,
+                    );
+
+                    const frontImg = frontCanvas.toDataURL('image/png', 1.0);
+                    const backImg = backCanvas.toDataURL('image/png', 1.0);
+
+                    // Exact 1:1.59 vertical ID card dimensions in inches: 2.125in x 3.379in
+                    const { jsPDF } = window.jspdf;
+                    const cardWidthIn = 2.125;
+                    const cardHeightIn = 3.379;
+
+                    const pdf = new jsPDF({
+                        orientation: 'portrait',
+                        unit: 'in',
+                        format: [cardWidthIn, cardHeightIn],
+                    });
+
+                    // Page 1: Front Side
+                    pdf.addImage(
+                        frontImg,
+                        'PNG',
+                        0,
+                        0,
+                        cardWidthIn,
+                        cardHeightIn,
+                    );
+
+                    // Page 2: Back Side
+                    pdf.addPage([cardWidthIn, cardHeightIn], 'portrait');
+                    pdf.addImage(
+                        backImg,
+                        'PNG',
+                        0,
+                        0,
+                        cardWidthIn,
+                        cardHeightIn,
+                    );
+
+                    // Build clean filename
+                    const rawName = (inputName.value || 'Member')
+                        .trim()
+                        .replace(/\s+/g, '_');
+                    pdf.save(`ID_Card_${rawName}.pdf`);
+
+                    showToast('✅', '2-Page ID Card PDF downloaded!', 3000);
+                } catch (err) {
+                    console.error('PDF generation failed:', err);
+                    showToast(
+                        '❌',
+                        'Failed to generate PDF. Please try again.',
+                        4000,
+                    );
+                } finally {
+                    btn.disabled = false;
+                    btnText.textContent = 'Download ID Card PDF';
+                }
+            }
+        </script>
+    </body>
+</html>
